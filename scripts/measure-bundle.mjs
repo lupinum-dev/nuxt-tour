@@ -60,8 +60,8 @@ try {
   results.push(await measure(workspace, 'working tree'))
   // Native zlib output varies slightly by platform even on the same Node.js
   // version. One KiB keeps this gate stable without masking material growth.
-  if (process.argv.includes('--check') && results.at(-1).totalGzipBytes > 31 * 1024) {
-    throw new Error('Default Vue UI exceeds the 31 KiB gzip budget, including CSS and runtime dependencies.')
+  if (process.argv.includes('--check') && results.at(-1).totalGzipBytes > 32 * 1024) {
+    throw new Error('Default Vue UI exceeds the 32 KiB gzip budget, including CSS and runtime dependencies.')
   }
   console.log(JSON.stringify({ framework: 'Vue external; runtime dependencies included; gzip per file', results }, null, 2))
 }

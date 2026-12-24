@@ -67,7 +67,7 @@ function validateRouteRecordValues(
   }
 }
 
-function validateRoute(route: unknown, tourId: string, stepId: string): void {
+export function validateRoute(route: unknown, tourId: string, stepId: string): void {
   if (typeof route === 'string') {
     if (!route.trim()) invalid('A route path must not be empty.', tourId, stepId)
     return
@@ -153,7 +153,7 @@ function validateStep(step: unknown, tourId: string): string {
   if (step.scrollTarget !== undefined && step.scroll === false) {
     invalid('A scroll target cannot be combined with scroll: false.', tourId, stepId)
   }
-  if (step.route !== undefined) validateRoute(step.route, tourId, stepId)
+  if (step.route !== undefined && typeof step.route !== 'function') validateRoute(step.route, tourId, stepId)
   if (step.scroll !== undefined) validateScroll(step.scroll, tourId, stepId)
   if (step.when !== undefined && typeof step.when !== 'function') {
     invalid('A step condition must be a function.', tourId, stepId)
