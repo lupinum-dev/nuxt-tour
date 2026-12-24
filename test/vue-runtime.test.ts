@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createRequire } from 'node:module'
 import { mount } from '@vue/test-utils'
 import { defineAsyncComponent, defineComponent, h, inject, nextTick, ref } from 'vue'
 import type { App, InjectionKey } from 'vue'
@@ -14,6 +15,19 @@ import { createTourTargetDirective } from '../src/runtime/vue/tour-target-direct
 import { useTour } from '../src/runtime/vue/use-tour'
 import { useTourTarget } from '../src/runtime/vue/use-tour-target'
 import { TourVueRuntime } from '../src/runtime/vue/runtime'
+
+// Vue Router is optional for this package. Use the copy that the installed Nuxt depends on.
+const { createMemoryHistory, createRouter } = createRequire(
+  createRequire(import.meta.url).resolve('nuxt/package.json'),
+)('vue-router') as typeof import('vue-router')
+
+function createTestRouter() {
+  const component = { render: () => null }
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: ['/', '/projects', '/settings', '/blocked'].map(path => ({ path, component })),
+  })
+}
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }))
 
@@ -470,6 +484,31 @@ describe('Vue runtime', () => {
     expect(query.tab).toEqual(['open', null])
     expect(installation.runtime.controller(definition).isActive.value).toBe(true)
     unregister()
+    wrapper.unmount()
+  })
+
+  it('shows steps on the open page and still reports blocked routes with the real Vue Router', async () => {
+    const definition = defineTour({
+      id: 'open-page',
+      steps: [
+        { id: 'one', route: '/projects', title: 'One', content: 'One' },
+        { id: 'two', route: { path: '/projects', replace: true }, title: 'Two', content: 'Two' },
+        { id: 'blocked', route: '/blocked', title: 'Blocked', content: 'Blocked' },
+      ],
+    })
+    const router = createTestRouter()
+    router.beforeEach(to => to.path !== '/blocked')
+    await router.push('/projects')
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+
+    await tour.start()
+    expect(tour.currentStepId.value).toBe('one')
+    await tour.next()
+    expect(tour.currentStepId.value).toBe('two')
+    await expect(tour.next()).rejects.toMatchObject({ code: 'ROUTE_FAILED' })
+    expect(tour.isActive.value).toBe(false)
     wrapper.unmount()
   })
 

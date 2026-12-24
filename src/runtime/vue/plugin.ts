@@ -19,6 +19,9 @@ export interface VueRouterLike {
   afterEach?(handler: () => void): () => void
 }
 
+// `NavigationFailureType.duplicated`. The plain Vue entry does not import the optional vue-router.
+const duplicatedNavigation = 16
+
 export type TourPlugin = Plugin
 
 function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAdapter | undefined {
@@ -32,7 +35,7 @@ function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAd
       internalNavigations += 1
       try {
         const failure = await navigate.call(router, location)
-        if (failure instanceof Error) throw failure
+        if (failure instanceof Error && !('type' in failure && failure.type === duplicatedNavigation)) throw failure
         if (signal.aborted) throw tourNavigationAbort()
         await nextTick()
       }
