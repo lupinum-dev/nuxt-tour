@@ -465,6 +465,88 @@ describe('tour controller', () => {
     expect(cleanup).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    { command: 'previous', currentRoute: undefined },
+    { command: 'goTo', currentRoute: undefined },
+    { command: 'previous', currentRoute: '/list?page=2' },
+  ] as const)('returns to the current step when $command navigates to a skipped target (router location: $currentRoute)', async ({ command, currentRoute }) => {
+    const calls: string[] = []
+    const definition = defineTour({
+      id: 'return-to-current',
+      steps: [
+        {
+          id: 'missing',
+          route: '/missing',
+          target: { id: 'gone', missing: 'skip' },
+          title: 'Missing',
+          content: 'Missing',
+          prepare: () => {
+            calls.push('prepare:missing')
+            return () => calls.push('cleanup:missing')
+          },
+        },
+        {
+          id: 'shown',
+          route: '/list',
+          target: 'list',
+          title: 'Shown',
+          content: 'Shown',
+          prepare: () => {
+            calls.push('prepare:shown')
+            return () => calls.push('cleanup:shown')
+          },
+        },
+      ],
+    })
+    const runtime = new TourRuntime([definition], adapter({
+      navigate: async route => void calls.push(`route:${route}`),
+      currentRoute: () => currentRoute,
+      show: async ({ step }) => void calls.push(`show:${step.id}`),
+    }))
+    const tour = runtime.controller(definition)
+    await tour.start({ at: 'shown' })
+    calls.length = 0
+
+    if (command === 'previous') await tour.previous()
+    else await expect(tour.goTo('missing')).rejects.toMatchObject({ code: 'STEP_UNAVAILABLE', context: { stepId: 'missing' } })
+
+    expect(tour.currentStepId.value).toBe('shown')
+    expect(calls).toEqual([
+      'route:/missing',
+      'prepare:missing',
+      'cleanup:missing',
+      'cleanup:shown',
+      `route:${currentRoute ?? '/list'}`,
+      'prepare:shown',
+      'show:shown',
+    ])
+    await tour.cancel()
+    expect(calls.filter(call => call === 'cleanup:shown')).toHaveLength(2)
+  })
+
+  it('never replaces an exact destination whose target is missing', async () => {
+    const definition = defineTour({
+      id: 'exact-missing',
+      steps: [
+        { id: 'one', title: 'One', content: 'One' },
+        { id: 'missing', target: { id: 'gone', missing: 'skip' }, title: 'Missing', content: 'Missing' },
+        { id: 'three', title: 'Three', content: 'Three' },
+      ],
+    })
+    const runtime = new TourRuntime([definition], adapter())
+    const tour = runtime.controller(definition)
+
+    await expect(tour.start({ at: 'missing' })).rejects.toMatchObject({ code: 'STEP_UNAVAILABLE' })
+    expect(tour.isActive.value).toBe(false)
+
+    await tour.start()
+    await expect(tour.goTo('missing')).rejects.toMatchObject({ code: 'STEP_UNAVAILABLE' })
+    expect(tour.currentStepId.value).toBe('one')
+
+    await tour.next()
+    expect(tour.currentStepId.value).toBe('three')
+  })
+
   it('aborts in-flight preparation and cleans it once', async () => {
     const cleanup = vi.fn()
     let preparationStarted!: () => void

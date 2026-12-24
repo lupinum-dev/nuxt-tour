@@ -17,6 +17,8 @@ export interface VueRouterLike {
   push(route: ReturnType<typeof routeLocation>['location']): unknown
   replace(route: ReturnType<typeof routeLocation>['location']): unknown
   afterEach?(handler: () => void): () => void
+  /** Lets the tour return to the page of the current step when no destination can be shown. */
+  readonly currentRoute?: { readonly value: { readonly fullPath: string } }
 }
 
 // `NavigationFailureType.duplicated`. The plain Vue entry does not import the optional vue-router.
@@ -28,6 +30,7 @@ function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAd
   if (!router) return
   let internalNavigations = 0
   return {
+    currentRoute: () => router.currentRoute?.value.fullPath,
     async navigate(route: TourRoute, signal: AbortSignal) {
       if (signal.aborted) throw tourNavigationAbort()
       const { location, replace } = routeLocation(route)

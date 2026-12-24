@@ -512,6 +512,30 @@ describe('Vue runtime', () => {
     wrapper.unmount()
   })
 
+  it('shows the card again on its own page when no previous step is available', async () => {
+    const definition = defineTour({
+      id: 'previous-page',
+      steps: [
+        { id: 'missing', route: '/settings', target: { id: 'gone', missing: 'skip', timeout: 0 }, title: 'Missing', content: 'Missing' },
+        { id: 'shown', title: 'Shown', content: 'Shown' },
+      ],
+    })
+    const router = createTestRouter()
+    await router.push('/projects?page=2')
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+
+    await tour.start({ at: 'shown' })
+    await tour.previous()
+
+    expect(router.currentRoute.value.fullPath).toBe('/projects?page=2')
+    expect(tour.currentStepId.value).toBe('shown')
+    expect(installation.runtime.scene.value.phase).toBe('active')
+    await tour.cancel()
+    wrapper.unmount()
+  })
+
   it('names a missing target and lists the registered target IDs', async () => {
     const definition = defineTour({
       id: 'missing-diagnostics',

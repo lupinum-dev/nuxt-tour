@@ -204,6 +204,8 @@ export interface TourRuntimeAdapter<ResolvedTarget = unknown> {
   begin?: (context: TourStepContext) => MaybePromise<void>
   runWithContext?: <Value>(callback: () => MaybePromise<Value>) => MaybePromise<Value>
   navigate?: (route: TourRoute, signal: AbortSignal) => Promise<void>
+  /** Where the application is now, when the router can tell. */
+  currentRoute?: () => TourRoute | undefined
   /** Semantic target IDs for diagnostics. */
   registeredTargets?: () => readonly string[]
   resolveTarget: (
