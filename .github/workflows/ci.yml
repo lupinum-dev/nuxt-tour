@@ -16,34 +16,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The short checks share one machine: each needs seconds, but every job waits for a runner.
+  # Keep the commands of `check` and `build` in sync with the `verify` script in package.json.
+  # Every step runs even when an earlier one failed, so one run shows all problems.
   check:
-    name: ${{ matrix.task }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # Keep in sync with the `verify` script in package.json.
-        task: [lint, typecheck, test, 'test:types', 'test:bundle', build, audit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # lint compares the pull request with origin/main.
-          fetch-depth: ${{ matrix.task == 'lint' && '0' || '1' }}
+          fetch-depth: 0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
           check-latest: true
           package-manager-cache: false
       - run: corepack enable pnpm
-      - if: matrix.task != 'audit'
-        run: pnpm install --frozen-lockfile
-      - if: matrix.task != 'audit'
-        run: pnpm ${{ matrix.task }}
+      - run: pnpm install --frozen-lockfile
+      - if: ${{ !cancelled() }}
+        run: pnpm lint
+      - if: ${{ !cancelled() }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() }}
+        run: pnpm test
+      - if: ${{ !cancelled() }}
+        run: pnpm test:types
+      - if: ${{ !cancelled() }}
+        run: pnpm test:bundle
       # Only production advisories that reach a published package block releases.
-      - if: matrix.task == 'audit'
+      - if: ${{ !cancelled() }}
         run: node scripts/audit-deps.mjs
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
 
   # Tours position cards, move focus and animate, so every engine and a phone viewport runs the journeys.
   browser:
@@ -123,7 +143,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [check, browser, packed]
+    needs: [check, build, browser, packed]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
