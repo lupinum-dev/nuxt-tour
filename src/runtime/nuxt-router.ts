@@ -50,6 +50,8 @@ export function createNuxtRouterAdapter(
   let expectedDestination: string | null = null
 
   return {
+    currentRoute: () => router.currentRoute.value.fullPath,
+
     async navigate(route, signal) {
       if (signal.aborted) throw tourNavigationAbort()
       const { location, replace } = routeLocation(route)

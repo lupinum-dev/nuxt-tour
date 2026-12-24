@@ -153,6 +153,8 @@ export class TourVueRuntime {
           await router.navigate(route, signal)
         }
         : undefined,
+      currentRoute: router?.currentRoute,
+      registeredTargets: () => this.targets.ids,
       resolveTarget: (target, resolveOptions) => this.targets.wait(target, resolveOptions),
       scroll: async (target, scrollOptions, signal, scrollTarget) => {
         this.#scroller.stop()
