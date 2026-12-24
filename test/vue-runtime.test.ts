@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createRequire } from 'node:module'
 import { mount } from '@vue/test-utils'
 import { defineAsyncComponent, defineComponent, h, inject, nextTick, ref } from 'vue'
 import type { App, InjectionKey } from 'vue'
@@ -14,6 +15,19 @@ import { createTourTargetDirective } from '../src/runtime/vue/tour-target-direct
 import { useTour } from '../src/runtime/vue/use-tour'
 import { useTourTarget } from '../src/runtime/vue/use-tour-target'
 import { TourVueRuntime } from '../src/runtime/vue/runtime'
+
+// Vue Router is optional for this package. Use the copy that the installed Nuxt depends on.
+const { createMemoryHistory, createRouter } = createRequire(
+  createRequire(import.meta.url).resolve('nuxt/package.json'),
+)('vue-router') as typeof import('vue-router')
+
+function createTestRouter() {
+  const component = { render: () => null }
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: ['/', '/projects', '/settings', '/blocked'].map(path => ({ path, component })),
+  })
+}
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }))
 
@@ -470,6 +484,73 @@ describe('Vue runtime', () => {
     expect(query.tab).toEqual(['open', null])
     expect(installation.runtime.controller(definition).isActive.value).toBe(true)
     unregister()
+    wrapper.unmount()
+  })
+
+  it('shows steps on the open page and still reports blocked routes with the real Vue Router', async () => {
+    const definition = defineTour({
+      id: 'open-page',
+      steps: [
+        { id: 'one', route: '/projects', title: 'One', content: 'One' },
+        { id: 'two', route: { path: '/projects', replace: true }, title: 'Two', content: 'Two' },
+        { id: 'blocked', route: '/blocked', title: 'Blocked', content: 'Blocked' },
+      ],
+    })
+    const router = createTestRouter()
+    router.beforeEach(to => to.path !== '/blocked')
+    await router.push('/projects')
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+
+    await tour.start()
+    expect(tour.currentStepId.value).toBe('one')
+    await tour.next()
+    expect(tour.currentStepId.value).toBe('two')
+    await expect(tour.next()).rejects.toMatchObject({ code: 'ROUTE_FAILED' })
+    expect(tour.isActive.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows the card again on its own page when no previous step is available', async () => {
+    const definition = defineTour({
+      id: 'previous-page',
+      steps: [
+        { id: 'missing', route: '/settings', target: { id: 'gone', missing: 'skip', timeout: 0 }, title: 'Missing', content: 'Missing' },
+        { id: 'shown', title: 'Shown', content: 'Shown' },
+      ],
+    })
+    const router = createTestRouter()
+    await router.push('/projects?page=2')
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+
+    await tour.start({ at: 'shown' })
+    await tour.previous()
+
+    expect(router.currentRoute.value.fullPath).toBe('/projects?page=2')
+    expect(tour.currentStepId.value).toBe('shown')
+    expect(installation.runtime.scene.value.phase).toBe('active')
+    await tour.cancel()
+    wrapper.unmount()
+  })
+
+  it('names a missing target and lists the registered target IDs', async () => {
+    const definition = defineTour({
+      id: 'missing-diagnostics',
+      steps: [{ id: 'create', target: { id: 'create-project', timeout: 0 }, title: 'Create', content: 'Create' }],
+    })
+    const installation = createTourInstallation({ tours: [definition] })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const stop = ['projects', 'create-projects'].map(id => installation.runtime.targets.register(id, document.body))
+
+    await expect(installation.runtime.controller(definition).start()).rejects.toMatchObject({
+      code: 'TARGET_NOT_FOUND',
+      message: 'Target create-project was not found for step create. Registered target IDs: create-projects, projects.',
+      context: { registeredTargets: ['create-projects', 'projects'] },
+    })
+    stop.forEach(unregister => unregister())
     wrapper.unmount()
   })
 

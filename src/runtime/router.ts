@@ -3,6 +3,7 @@ import type { TourRoute, TourRouteParamsValue, TourRouteQueryValue } from './typ
 /** Internal routing boundary used by the framework-specific installations. */
 export interface TourRouterAdapter {
   navigate: (route: TourRoute, signal: AbortSignal) => Promise<void>
+  currentRoute?: () => TourRoute | undefined
   subscribe?: (onExternalNavigation: () => void) => () => void
 }
 

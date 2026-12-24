@@ -12,6 +12,7 @@ import type {
   TourEventType,
   TourMissingTarget,
   TourPresentation,
+  TourRoute,
   TourRuntimeAdapter,
   TourRuntimeOptions,
   TourStartOptions,
@@ -32,6 +33,11 @@ interface ActiveSession<ResolvedTarget> {
   transitionId: string
 }
 
+/** A step whose target is resolved. A targetless step has a `null` target. */
+interface ReadyStep<ResolvedTarget> {
+  target: ResolvedTarget | null
+}
+
 interface PendingTransition {
   key: string
   tourId: string
@@ -39,14 +45,6 @@ interface PendingTransition {
   promise: Promise<void>
   cancelReason?: string
 }
-
-type TargetResolution<ResolvedTarget>
-  = | { readonly status: 'ready', readonly target: ResolvedTarget | null }
-    | { readonly status: 'skip' }
-
-type RequiredTargetResolution<ResolvedTarget>
-  = | { readonly status: 'ready', readonly target: ResolvedTarget }
-    | { readonly status: 'skip' }
 
 function transitionId(): string {
   return globalThis.crypto?.randomUUID?.()
@@ -69,6 +67,13 @@ function once(cleanup: () => void): () => void {
 function reportError(error: unknown): void {
   if (typeof globalThis.reportError === 'function') globalThis.reportError(error)
   else console.error('[nuxt-tour] A consumer callback failed.', error)
+}
+
+function stepUnavailable(tourId: string, step: TourStep): TourError {
+  return new TourError('STEP_UNAVAILABLE', `Step ${step.id} is not currently available.`, {
+    tourId,
+    stepId: step.id,
+  })
 }
 
 function targetOptions(
@@ -336,12 +341,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
       return Promise.resolve()
     }
     return this.#transition(`recover-target:${lostTransitionId}`, session.definition.id, async (signal, id) => {
-      const resolution = await this.#resolveStepTarget(session, step, session.index, signal)
-      if (resolution.status === 'skip') {
-        await this.#enter(session.index + 1, 1, signal, id)
-        return
-      }
-      await this.#present(session, step, session.index, resolution.target, signal, id)
+      await this.#showAgain(session, step, await this.#resolveStepTarget(session, step, session.index, signal), signal, id)
     })
   }
 
@@ -401,119 +401,168 @@ export class TourRuntime<ResolvedTarget = unknown> {
     let session = this.#active.value
     if (!session) throw new TransitionAborted()
     const { definition } = session
+    // The router knows where the current step is shown, also when that step declares no route.
+    const origin = this.#adapter.currentRoute?.() ?? session.step?.route
     let index = requestedIndex
+    let navigated = false
 
     while (index >= 0 && index < definition.steps.length) {
       abortIfNeeded(signal)
       const step = definition.steps[index]!
       const context = this.#context(definition, step, signal)
       if (step.when && !(await this.#consumer(() => step.when!(context), signal))) {
-        if (exact) {
-          throw new TourError('STEP_UNAVAILABLE', `Step ${step.id} is not currently available.`, {
-            tourId: definition.id,
-            stepId: step.id,
-          })
-        }
+        if (exact) throw stepUnavailable(definition.id, step)
         index += direction
         continue
       }
 
       this.#emit({ type: 'step:before', tourId: definition.id, stepId: step.id, index })
 
-      if (step.route !== undefined) {
-        if (!this.#adapter.navigate) {
-          throw new TourError('ROUTER_NOT_CONFIGURED', `Step ${step.id} declares a route, but no router is configured.`, {
-            tourId: definition.id,
-            stepId: step.id,
-            route: step.route,
-          })
-        }
+      const arrival = await this.#arrive(session, step, index, step.route, signal)
+      navigated ||= step.route !== undefined
+      if (!arrival) {
+        if (exact) break
+        index += direction
+        continue
+      }
+
+      try {
+        await this.#leaveCurrent(id, { hide: false })
+      }
+      finally {
+        // The session owns the new cleanup, also when the previous cleanup fails.
+        session = this.#active.value!
+        session.cleanup = arrival.cleanup
+      }
+      await this.#present(session, step, index, arrival.target, signal, id)
+      this.#emit({ type: 'step:show', tourId: definition.id, stepId: step.id, index })
+      return
+    }
+
+    if (direction > 0 && !exact) {
+      await this.#finish('completed', id)
+      return
+    }
+
+    // No destination was shown. Navigation already covered the current step, so show it again.
+    if (navigated && session.step) await this.#restore(session, session.step, origin, signal, id, exact)
+    if (exact) throw stepUnavailable(definition.id, definition.steps[index]!)
+  }
+
+  async #restore(
+    session: ActiveSession<ResolvedTarget>,
+    step: TourStep,
+    route: TourRoute | undefined,
+    signal: AbortSignal,
+    id: string,
+    exact: boolean,
+  ): Promise<void> {
+    // Navigation can mount the page again, so the effects of prepare() must run again too.
+    await this.#runSessionCleanup(session)
+    const arrival = await this.#arrive(session, step, session.index, route, signal)
+    if (arrival) session.cleanup = arrival.cleanup
+    // An exact command must not select another step. Without a visible step, its error ends the tour.
+    if (exact && !arrival) await this.#leaveCurrent(id)
+    else await this.#showAgain(session, step, arrival, signal, id)
+  }
+
+  /** Shows the current step again, or continues when the policy skips its missing target. */
+  async #showAgain(
+    session: ActiveSession<ResolvedTarget>,
+    step: TourStep,
+    ready: ReadyStep<ResolvedTarget> | null,
+    signal: AbortSignal,
+    id: string,
+  ): Promise<void> {
+    if (ready) await this.#present(session, step, session.index, ready.target, signal, id)
+    else await this.#enter(session.index + 1, 1, signal, id)
+  }
+
+  /** Makes a step ready to show. Returns null when the policy skips its missing target. */
+  async #arrive(
+    session: ActiveSession<ResolvedTarget>,
+    step: TourStep,
+    index: number,
+    route: TourRoute | undefined,
+    signal: AbortSignal,
+  ): Promise<ReadyStep<ResolvedTarget> & { cleanup: (() => void) | null } | null> {
+    const { definition } = session
+    if (route !== undefined) {
+      if (!this.#adapter.navigate) {
+        throw new TourError('ROUTER_NOT_CONFIGURED', `Step ${step.id} declares a route, but no router is configured.`, {
+          tourId: definition.id,
+          stepId: step.id,
+          route,
+        })
+      }
+      try {
+        await this.#abortable(this.#adapter.navigate(route, signal), signal)
+      }
+      catch (cause) {
+        abortIfNeeded(signal)
+        throw new TourError('ROUTE_FAILED', `Route navigation failed for step ${step.id}.`, {
+          tourId: definition.id,
+          stepId: step.id,
+          route,
+          cause,
+        })
+      }
+    }
+    abortIfNeeded(signal)
+
+    let candidateCleanup: (() => void) | null = null
+    try {
+      if (step.prepare) {
+        const context = this.#context(definition, step, signal)
+        const preparation = Promise.resolve().then(() => this.#runWithContext(() => step.prepare!(context)))
         try {
-          await this.#abortable(this.#adapter.navigate(step.route, signal), signal)
+          const cleanup = await this.#abortable(preparation, signal)
+          if (cleanup) candidateCleanup = once(cleanup)
         }
         catch (cause) {
-          abortIfNeeded(signal)
-          throw new TourError('ROUTE_FAILED', `Route navigation failed for step ${step.id}.`, {
+          if (signal.aborted || cause instanceof TransitionAborted) {
+            void preparation.then((cleanup) => {
+              if (cleanup) return this.#reportCleanup(once(cleanup))
+            }, reportError)
+            throw new TransitionAborted()
+          }
+          throw new TourError('PREPARE_FAILED', `Preparation failed for step ${step.id}.`, {
             tourId: definition.id,
             stepId: step.id,
-            route: step.route,
             cause,
           })
         }
       }
       abortIfNeeded(signal)
 
-      let candidateCleanup: (() => void) | null = null
-      try {
-        if (step.prepare) {
-          const preparation = Promise.resolve().then(() => this.#runWithContext(() => step.prepare!(context)))
-          try {
-            const cleanup = await this.#abortable(preparation, signal)
-            if (cleanup) candidateCleanup = once(cleanup)
-          }
-          catch (cause) {
-            if (signal.aborted || cause instanceof TransitionAborted) {
-              void preparation.then((cleanup) => {
-                if (cleanup) return this.#reportCleanup(once(cleanup))
-              }, reportError)
-              throw new TransitionAborted()
-            }
-            throw new TourError('PREPARE_FAILED', `Preparation failed for step ${step.id}.`, {
-              tourId: definition.id,
-              stepId: step.id,
-              cause,
-            })
-          }
-        }
-        abortIfNeeded(signal)
-
-        const resolution = await this.#resolveStepTarget(session, step, index, signal)
-        if (resolution.status === 'skip') {
-          index += direction
-          continue
-        }
-
-        session = await this.#leaveCurrent(id, { hide: false }) ?? session
-        session.cleanup = candidateCleanup
-        candidateCleanup = null
-        await this.#present(session, step, index, resolution.target, signal, id)
-        this.#emit({ type: 'step:show', tourId: definition.id, stepId: step.id, index })
-        return
-      }
-      finally {
-        await this.#reportCleanup(candidateCleanup)
-      }
+      const ready = await this.#resolveStepTarget(session, step, index, signal)
+      if (!ready) return null
+      const arrival = { target: ready.target, cleanup: candidateCleanup }
+      candidateCleanup = null
+      return arrival
     }
-
-    if (direction > 0) await this.#finish('completed', id)
+    finally {
+      await this.#reportCleanup(candidateCleanup)
+    }
   }
 
+  /** Returns null when the policy skips a missing target. */
   async #resolveStepTarget(
     session: ActiveSession<ResolvedTarget>,
     step: TourStep,
     index: number,
     signal: AbortSignal,
-  ): Promise<TargetResolution<ResolvedTarget>> {
-    if (step.target === undefined) return { status: 'ready', target: null }
+  ): Promise<ReadyStep<ResolvedTarget> | null> {
+    if (step.target === undefined) return { target: null }
 
-    const targetResolution = await this.#resolveTarget(session, step, index, step.target, signal, 'Target')
-    if (targetResolution.status === 'skip') return targetResolution
-    const target = targetResolution.target
+    const target = await this.#resolveTarget(session, step, index, step.target, signal, 'Target')
+    if (target === null) return null
 
     if (step.scroll !== false && this.#adapter.scroll) {
-      let scrollTarget: ResolvedTarget | undefined
-      if (step.scrollTarget !== undefined) {
-        const scrollResolution = await this.#resolveTarget(
-          session,
-          step,
-          index,
-          step.scrollTarget,
-          signal,
-          'Scroll target',
-        )
-        if (scrollResolution.status === 'skip') return scrollResolution
-        scrollTarget = scrollResolution.target
-      }
+      const scrollTarget = step.scrollTarget === undefined
+        ? undefined
+        : await this.#resolveTarget(session, step, index, step.scrollTarget, signal, 'Scroll target')
+      if (scrollTarget === null) return null
       await this.#abortable(
         this.#adapter.scroll(
           target,
@@ -525,7 +574,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
       )
       abortIfNeeded(signal)
     }
-    return { status: 'ready', target }
+    return { target }
   }
 
   async #resolveTarget(
@@ -535,14 +584,14 @@ export class TourRuntime<ResolvedTarget = unknown> {
     requestedTarget: TourTarget,
     signal: AbortSignal,
     label: 'Target' | 'Scroll target',
-  ): Promise<RequiredTargetResolution<ResolvedTarget>> {
+  ): Promise<ResolvedTarget | null> {
     const options = targetOptions(requestedTarget, this.#defaults)
     const target = await this.#abortable(
       this.#adapter.resolveTarget(requestedTarget, { signal, timeout: options.timeout }),
       signal,
     )
     abortIfNeeded(signal)
-    if (target !== null) return { status: 'ready', target }
+    if (target !== null) return target
 
     this.#emit({
       type: 'target:missing',
@@ -553,13 +602,16 @@ export class TourRuntime<ResolvedTarget = unknown> {
       timeout: options.timeout,
       behavior: options.missing,
     })
-    if (options.missing === 'skip') return { status: 'skip' }
-    throw new TourError('TARGET_NOT_FOUND', `${label} was not found for step ${step.id}.`, {
+    if (options.missing === 'skip') return null
+    const name = typeof requestedTarget === 'string' ? requestedTarget : requestedTarget.id ?? requestedTarget.selector
+    const registeredTargets = this.#adapter.registeredTargets?.() ?? []
+    throw new TourError('TARGET_NOT_FOUND', `${label} ${name} was not found for step ${step.id}. Registered target IDs: ${registeredTargets.join(', ') || 'none'}.`, {
       tourId: session.definition.id,
       stepId: step.id,
       target: requestedTarget,
       route: step.route,
       timeout: options.timeout,
+      registeredTargets,
     })
   }
 
@@ -596,9 +648,9 @@ export class TourRuntime<ResolvedTarget = unknown> {
   async #leaveCurrent(
     id: string,
     options: { hide?: boolean } = {},
-  ): Promise<ActiveSession<ResolvedTarget> | null> {
+  ): Promise<void> {
     const session = this.#active.value
-    if (!session?.step) return session
+    if (!session?.step) return
 
     const presentation = {
       definition: session.definition,
@@ -623,7 +675,6 @@ export class TourRuntime<ResolvedTarget = unknown> {
       stepId: previousStep.id,
       index: previousIndex,
     })
-    return cleared
   }
 
   async #runSessionCleanup(session: ActiveSession<ResolvedTarget>): Promise<void> {
