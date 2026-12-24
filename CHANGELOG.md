@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- [#53](https://github.com/lupinum-dev/nuxt-tour/pull/53) [`63530d4`](https://github.com/lupinum-dev/nuxt-tour/commit/63530d4c2a6e482ee9e6785f9d98e40725565854) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add routes that are known at run time: a step's `route` can be a function that returns the destination.
+
+- [#51](https://github.com/lupinum-dev/nuxt-tour/pull/51) [`5fff026`](https://github.com/lupinum-dev/nuxt-tour/commit/5fff0265da1c7c711b82bdbead771e3861955e38) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add preview support for Nuxt 5. The package now installs on Nuxt 5 alpha versions and no longer imports `vue-router` itself, which also fixes the build of apps that do not install it. Nuxt 4 stays the supported version until Nuxt 5 is stable.
+
+### Patch Changes
+
+- [#49](https://github.com/lupinum-dev/nuxt-tour/pull/49) [`47eb3e1`](https://github.com/lupinum-dev/nuxt-tour/commit/47eb3e13290fc9a4062e46506c7b3436317cfc51) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix tours that ended, froze or showed the wrong step after navigation to an unavailable step.
+  
+  - Plain Vue: a step whose `route` is the open page no longer ends the tour with `ROUTE_FAILED`.
+  - `previous()` returns to the page of the current step and shows it again when no earlier step is available.
+  - `goTo()` and `start({ at })` reject with `STEP_UNAVAILABLE` when the target is missing and uses `missing: 'skip'`.
+  - The `TARGET_NOT_FOUND` message names the target and lists the registered target IDs.
+
+- [#53](https://github.com/lupinum-dev/nuxt-tour/pull/53) [`63530d4`](https://github.com/lupinum-dev/nuxt-tour/commit/63530d4c2a6e482ee9e6785f9d98e40725565854) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a tour that ended silently when its destination redirects, for example to an address with a language prefix. It continues on the page that opens.
+
 ## 0.3.0
 
 ### Minor Changes
