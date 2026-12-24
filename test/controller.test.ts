@@ -305,6 +305,26 @@ describe('tour controller', () => {
     expect(tour.isActive.value).toBe(false)
   })
 
+  it('asks a route function for the destination when the tour moves to the step', async () => {
+    let projectId: number | null = null
+    const navigate = vi.fn(async () => {})
+    const definition = defineTour({
+      id: 'dynamic-route',
+      steps: [
+        { id: 'one', title: 'One', content: 'One' },
+        { id: 'two', route: async () => ({ name: 'project', params: { id: projectId! } }), title: 'Two', content: 'Two' },
+        { id: 'three', route: () => '', title: 'Three', content: 'Three' },
+      ],
+    })
+    const tour = new TourRuntime([definition], adapter({ navigate })).controller(definition)
+    await tour.start()
+    projectId = 42
+    await tour.next()
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ name: 'project', params: { id: 42 } }, expect.any(AbortSignal))
+
+    await expect(tour.next()).rejects.toMatchObject({ code: 'ROUTE_FAILED', context: { stepId: 'three' } })
+  })
+
   it('rejects a declared route when no router is configured', async () => {
     const definition = defineTour({
       id: 'needs-router',

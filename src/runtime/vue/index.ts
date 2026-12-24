@@ -39,6 +39,7 @@ export type {
   TourMissingTarget,
   TourPlacement,
   TourRoute,
+  TourStepRoute,
   TourRuntimeOptions,
   TourStartOptions,
   TourStep,

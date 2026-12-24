@@ -1,5 +1,5 @@
 import { computed, getCurrentScope, onScopeDispose, shallowRef } from 'vue'
-import { validateTourDefinition } from './definition'
+import { validateRoute, validateTourDefinition } from './definition'
 import { TourError } from './errors'
 import { normalizeTourRuntimeOptions } from './options'
 import type {
@@ -13,6 +13,7 @@ import type {
   TourMissingTarget,
   TourPresentation,
   TourRoute,
+  TourStepRoute,
   TourRuntimeAdapter,
   TourRuntimeOptions,
   TourStartOptions,
@@ -452,7 +453,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
   async #restore(
     session: ActiveSession<ResolvedTarget>,
     step: TourStep,
-    route: TourRoute | undefined,
+    route: TourStepRoute | undefined,
     signal: AbortSignal,
     id: string,
     exact: boolean,
@@ -483,7 +484,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
     session: ActiveSession<ResolvedTarget>,
     step: TourStep,
     index: number,
-    route: TourRoute | undefined,
+    route: TourStepRoute | undefined,
     signal: AbortSignal,
   ): Promise<ReadyStep<ResolvedTarget> & { cleanup: (() => void) | null } | null> {
     const { definition } = session
@@ -492,18 +493,27 @@ export class TourRuntime<ResolvedTarget = unknown> {
         throw new TourError('ROUTER_NOT_CONFIGURED', `Step ${step.id} declares a route, but no router is configured.`, {
           tourId: definition.id,
           stepId: step.id,
-          route,
+          route: typeof route === 'function' ? undefined : route,
         })
       }
+      let destination: TourRoute | undefined
       try {
-        await this.#abortable(this.#adapter.navigate(route, signal), signal)
+        if (typeof route === 'function') {
+          const resolved = await this.#consumer(() => route(this.#context(definition, step, signal)), signal)
+          validateRoute(resolved, definition.id, step.id)
+          destination = resolved
+        }
+        else {
+          destination = route
+        }
+        await this.#abortable(this.#adapter.navigate(destination, signal), signal)
       }
       catch (cause) {
         abortIfNeeded(signal)
         throw new TourError('ROUTE_FAILED', `Route navigation failed for step ${step.id}.`, {
           tourId: definition.id,
           stepId: step.id,
-          route,
+          route: destination,
           cause,
         })
       }
@@ -609,7 +619,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
       tourId: session.definition.id,
       stepId: step.id,
       target: requestedTarget,
-      route: step.route,
+      route: typeof step.route === 'function' ? undefined : step.route,
       timeout: options.timeout,
       registeredTargets,
     })
