@@ -1,5 +1,4 @@
 import { nextTick } from 'vue'
-import { isNavigationFailure } from 'vue-router'
 import type { NuxtApp } from '#app'
 import type { Router } from 'vue-router'
 import { routeLocation, tourNavigationAbort } from './router'
@@ -83,7 +82,9 @@ export function createNuxtRouterAdapter(
       expectedDestination = destination.fullPath
       try {
         const failure = await (replace ? router.replace(location) : router.push(location))
-        if (isNavigationFailure(failure)) throw failure
+        // The router resolves with a value only when the navigation failed. No runtime import of
+        // vue-router for this: Nuxt 5 does not install it for an app without pages.
+        if (failure) throw failure
         if (signal.aborted) throw tourNavigationAbort()
         if (router.currentRoute.value.fullPath !== destination.fullPath) {
           throw tourNavigationAbort('The tour route was superseded by another navigation.')

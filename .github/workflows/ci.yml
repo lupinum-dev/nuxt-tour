@@ -90,6 +90,11 @@ jobs:
             node: 26.x
             framework: nuxt
             framework-version: ^4.5.2
+          # Preview: one pinned alpha, so a new alpha never breaks an unrelated pull request (D5).
+          - os: ubuntu-24.04
+            node: 24.x
+            framework: nuxt
+            framework-version: 5.0.0-alpha.0
           - os: ubuntu-24.04
             node: 22.19.0
             framework: vue
