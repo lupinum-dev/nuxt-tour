@@ -25,13 +25,12 @@ rendered docs that ships as `@lupinum/nuxt-tour/agent-docs` so agents in consumi
 projects read documentation that matches the installed version.
 The "Agent setup" section of the README tells those agents how to add a pointer
 to it. Keep the `./agent-docs` export and that section. The section's source is
-the marked block in `docs/content/docs/1.getting-started/6.ai-agents.md`;
+the marked block in `docs/content/docs/4.ai-agents.md`;
 `pnpm format` copies it into the README and `pnpm lint` fails when they differ.
 
-Live examples on the docs site are real files in `docs/app/`. A serializer in
-`docs/server/plugins/demo-markdown.ts` writes them into the agent Markdown, and
-`scripts/check-demo-markdown.mjs` (part of `pnpm build`) fails when a page shows
-`Component omitted` or an outdated source.
+Live examples on the docs site are real files in `docs/app/components/global/`,
+described in `docs/ginko.config.ts`. A page that uses one links its source, so
+agents that read the Markdown find the code.
 
 ## Hard rules
 
@@ -66,7 +65,7 @@ Live examples on the docs site are real files in `docs/app/`. A serializer in
   `test/browser/` runs real journeys with Playwright.
 - `playground/` is the smallest interactive Nuxt consumer.
 - `docs/` is the public documentation site and a source-workspace consumer.
-  `docs/content/docs/3.design/` records the public contract and its design decisions.
+  the Reference section of `docs/content/docs/` records the public contract and its design decisions.
 
 ## Invariants
 

@@ -1,11 +1,7 @@
-/* Product-specific tour colors. The shared Nuxt visual system comes from Ginko Docs. */
+/* The colours of the tour itself, taken from the docs layer. */
 [data-tour-part='root'] {
   --tour-accent: var(--brand);
-  --tour-accent-hover: var(--nuxt-green-500);
+  --tour-accent-hover: color-mix(in oklab, var(--brand) 88%, var(--brand-foreground));
   --tour-accent-contrast: var(--brand-foreground);
   --tour-focus: var(--ring);
-}
-
-.dark [data-tour-part='root'] {
-  --tour-accent-hover: var(--nuxt-green-300);
 }

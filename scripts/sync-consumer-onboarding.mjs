@@ -12,7 +12,7 @@ function bounds(source) {
   return [source.indexOf(begin), source.indexOf(end) + end.length]
 }
 
-const source = await readFile(resolve(root, 'docs/content/docs/1.getting-started/6.ai-agents.md'), 'utf8')
+const source = await readFile(resolve(root, 'docs/content/docs/4.ai-agents.md'), 'utf8')
 const [start, finish] = bounds(source)
 const block = source.slice(start, finish)
 const path = resolve(root, 'README.md')
