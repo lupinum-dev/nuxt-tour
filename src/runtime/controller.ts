@@ -554,12 +554,15 @@ export class TourRuntime<ResolvedTarget = unknown> {
       behavior: options.missing,
     })
     if (options.missing === 'skip') return { status: 'skip' }
-    throw new TourError('TARGET_NOT_FOUND', `${label} was not found for step ${step.id}.`, {
+    const name = typeof requestedTarget === 'string' ? requestedTarget : requestedTarget.id ?? requestedTarget.selector
+    const registeredTargets = this.#adapter.registeredTargets?.() ?? []
+    throw new TourError('TARGET_NOT_FOUND', `${label} ${name} was not found for step ${step.id}. Registered target IDs: ${registeredTargets.join(', ') || 'none'}.`, {
       tourId: session.definition.id,
       stepId: step.id,
       target: requestedTarget,
       route: step.route,
       timeout: options.timeout,
+      registeredTargets,
     })
   }
 

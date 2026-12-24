@@ -512,6 +512,24 @@ describe('Vue runtime', () => {
     wrapper.unmount()
   })
 
+  it('names a missing target and lists the registered target IDs', async () => {
+    const definition = defineTour({
+      id: 'missing-diagnostics',
+      steps: [{ id: 'create', target: { id: 'create-project', timeout: 0 }, title: 'Create', content: 'Create' }],
+    })
+    const installation = createTourInstallation({ tours: [definition] })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const stop = ['projects', 'create-projects'].map(id => installation.runtime.targets.register(id, document.body))
+
+    await expect(installation.runtime.controller(definition).start()).rejects.toMatchObject({
+      code: 'TARGET_NOT_FOUND',
+      message: 'Target create-project was not found for step create. Registered target IDs: create-projects, projects.',
+      context: { registeredTargets: ['create-projects', 'projects'] },
+    })
+    stop.forEach(unregister => unregister())
+    wrapper.unmount()
+  })
+
   it('keeps runtime internals out of the public Vue plugin', () => {
     const definition = defineTour({
       id: 'public-plugin',
