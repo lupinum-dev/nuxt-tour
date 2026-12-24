@@ -147,7 +147,7 @@ documentation. Read the package README and its TypeScript types instead.
 ## Requirements
 
 - Node.js 22.19 or later, Node.js 24.11 or later, or Node.js 26.
-- Nuxt 4 for the Nuxt module.
+- Nuxt 4 for the Nuxt module. Nuxt 5 is a preview: CI tests one alpha version.
 - Vue 3.5 or later for the Vue runtime.
 - pnpm 11 for repository development.
 

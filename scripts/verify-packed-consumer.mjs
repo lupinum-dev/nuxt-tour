@@ -36,6 +36,8 @@ try {
     dependencies: {
       [pkg.name]: pathToFileURL(tarball).href,
       [framework]: frameworkVersion,
+      // Nuxt 5 no longer brings its server engine and Vue.
+      ...(framework === 'nuxt' && /^\D*5\./.test(frameworkVersion) ? { nitro: '3.0.261221-rc', vue: '^3.5.46' } : {}),
     },
     devDependencies: {
       'typescript': packageJson.devDependencies.typescript,

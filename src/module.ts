@@ -60,7 +60,7 @@ export default defineNuxtModule<ModuleOptions>({
     configKey: 'nuxtTour',
     docs: 'https://nuxt-tour.lupinum.com',
     compatibility: {
-      nuxt: '^4.0.0',
+      nuxt: '^4.0.0 || ^5.0.0-0',
     },
   },
   defaults: {
