@@ -17,7 +17,10 @@ export interface VueRouterLike {
   push(route: ReturnType<typeof routeLocation>['location']): unknown
   replace(route: ReturnType<typeof routeLocation>['location']): unknown
   afterEach?(handler: () => void): () => void
-  /** Lets the tour return to the page of the current step when no destination can be shown. */
+  /**
+   * Lets the tour return to the page of the current step when no destination can be shown.
+   * Without it, the tour can return only to a step that declares a `route`.
+   */
   readonly currentRoute?: { readonly value: { readonly fullPath: string } }
 }
 

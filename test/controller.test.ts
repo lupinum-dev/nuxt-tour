@@ -524,6 +524,34 @@ describe('tour controller', () => {
     expect(calls.filter(call => call === 'cleanup:shown')).toHaveLength(2)
   })
 
+  it('ends the tour when a rejected goTo() cannot show the current step again', async () => {
+    const definition = defineTour({
+      id: 'lost-origin',
+      steps: [
+        { id: 'missing', route: '/settings', target: { id: 'gone', missing: 'skip' }, title: 'Missing', content: 'Missing' },
+        { id: 'shown', route: '/projects', target: { id: 'list', missing: 'skip' }, title: 'Shown', content: 'Shown' },
+        { id: 'later', title: 'Later', content: 'Later' },
+      ],
+    })
+    const events: TourEvent[] = []
+    let listExists = true
+    const runtime = new TourRuntime([definition], adapter({
+      navigate: vi.fn(async (route) => {
+        if (route === '/settings') listExists = false
+      }),
+      resolveTarget: vi.fn(async target => listExists && typeof target === 'object' && target.id === 'list' ? 'list' : null),
+    }))
+    const tour = runtime.controller(definition)
+    tour.on('*', event => events.push(event))
+    await tour.start({ at: 'shown' })
+
+    await expect(tour.goTo('missing')).rejects.toMatchObject({ code: 'STEP_UNAVAILABLE', context: { stepId: 'missing' } })
+
+    expect(tour.isActive.value).toBe(false)
+    expect(events.flatMap(event => event.type === 'step:show' ? [event.stepId] : [])).toEqual(['shown'])
+    expect(events.filter(event => event.type === 'tour:end' || event.type === 'tour:error').map(event => event.type)).toEqual(['tour:error'])
+  })
+
   it('never replaces an exact destination whose target is missing', async () => {
     const definition = defineTour({
       id: 'exact-missing',

@@ -445,7 +445,7 @@ export class TourRuntime<ResolvedTarget = unknown> {
     }
 
     // No destination was shown. Navigation already covered the current step, so show it again.
-    if (navigated && session.step) await this.#restore(session, session.step, origin, signal, id)
+    if (navigated && session.step) await this.#restore(session, session.step, origin, signal, id, exact)
     if (exact) throw stepUnavailable(definition.id, definition.steps[index]!)
   }
 
@@ -455,12 +455,15 @@ export class TourRuntime<ResolvedTarget = unknown> {
     route: TourRoute | undefined,
     signal: AbortSignal,
     id: string,
+    exact: boolean,
   ): Promise<void> {
     // Navigation can mount the page again, so the effects of prepare() must run again too.
     await this.#runSessionCleanup(session)
     const arrival = await this.#arrive(session, step, session.index, route, signal)
     if (arrival) session.cleanup = arrival.cleanup
-    await this.#showAgain(session, step, arrival, signal, id)
+    // An exact command must not select another step. Without a visible step, its error ends the tour.
+    if (exact && !arrival) await this.#leaveCurrent(id)
+    else await this.#showAgain(session, step, arrival, signal, id)
   }
 
   /** Shows the current step again, or continues when the policy skips its missing target. */
