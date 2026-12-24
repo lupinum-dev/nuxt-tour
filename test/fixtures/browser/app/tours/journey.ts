@@ -18,7 +18,8 @@ export default defineTour({
     },
     {
       id: 'project',
-      route: '/projects/42',
+      // A route that is known at run time, to an address that redirects to /projects/42.
+      route: async () => ({ name: 'old-projects-projectId', params: { projectId: 42 } }),
       target: 'project-target',
       title: 'Project route',
       content: 'The destination waits for Suspense and the page transition.',

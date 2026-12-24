@@ -1,10 +1,12 @@
 import { nextTick } from 'vue'
 import type { NuxtApp } from '#app'
-import type { Router } from 'vue-router'
+import type { RouteLocationNormalized, Router } from 'vue-router'
 import { routeLocation, tourNavigationAbort } from './router'
 import type { TourRouterAdapter } from './router'
 
 const routeSettlementTimeout = 10_000
+// `NavigationFailureType.duplicated`, without a runtime import of vue-router (see navigate).
+const duplicatedNavigation = 16
 
 export interface NuxtTourIntegrationOptions {
   readonly pageTransition: boolean
@@ -47,6 +49,9 @@ export function createNuxtRouterAdapter(
   integration: NuxtTourIntegrationOptions,
 ): TourRouterAdapter {
   let expectedDestination: string | null = null
+  // A redirect (a moved page, a language prefix) still leads to the step.
+  const leadsTo = (route: RouteLocationNormalized, fullPath: string) =>
+    route.fullPath === fullPath || route.redirectedFrom?.fullPath === fullPath
 
   return {
     currentRoute: () => router.currentRoute.value.fullPath,
@@ -71,12 +76,12 @@ export function createNuxtRouterAdapter(
         pageStarted = true
       })
       const stopPageFinish = nuxtApp.hook('page:finish', () => {
-        if (router.currentRoute.value.fullPath !== destination.fullPath) return
+        if (!leadsTo(router.currentRoute.value, destination.fullPath)) return
         pageFinished = true
         resolvePage()
       })
       const stopTransitionFinish = nuxtApp.hook('page:transition:finish', () => {
-        if (router.currentRoute.value.fullPath === destination.fullPath) resolveTransition()
+        if (leadsTo(router.currentRoute.value, destination.fullPath)) resolveTransition()
       })
 
       expectedDestination = destination.fullPath
@@ -84,9 +89,11 @@ export function createNuxtRouterAdapter(
         const failure = await (replace ? router.replace(location) : router.push(location))
         // The router resolves with a value only when the navigation failed. No runtime import of
         // vue-router for this: Nuxt 5 does not install it for an app without pages.
-        if (failure) throw failure
+        // A redirect to the open page is a duplicate: the tour is already there.
+        const alreadyThere = failure?.type === duplicatedNavigation
+        if (failure && !alreadyThere) throw failure
         if (signal.aborted) throw tourNavigationAbort()
-        if (router.currentRoute.value.fullPath !== destination.fullPath) {
+        if (!alreadyThere && !leadsTo(router.currentRoute.value, destination.fullPath)) {
           throw tourNavigationAbort('The tour route was superseded by another navigation.')
         }
 
@@ -97,7 +104,7 @@ export function createNuxtRouterAdapter(
           await waitForSettlement(pageSettled, signal, 'the destination page')
         }
 
-        const routeTransition = destination.meta.pageTransition
+        const routeTransition = router.currentRoute.value.meta.pageTransition
         const hasTransition = routeTransition === false
           ? false
           : Boolean(routeTransition ?? integration.pageTransition)
@@ -117,7 +124,7 @@ export function createNuxtRouterAdapter(
 
     subscribe(onExternalNavigation) {
       return router.afterEach((to, _from, failure) => {
-        if (failure || (expectedDestination && to.fullPath === expectedDestination)) return
+        if (failure || (expectedDestination && leadsTo(to, expectedDestination))) return
         onExternalNavigation()
       })
     },

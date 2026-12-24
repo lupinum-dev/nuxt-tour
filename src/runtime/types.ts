@@ -45,6 +45,9 @@ export type TourRoute
       replace?: boolean
     }>
 
+/** A route, or a function that returns it when the tour moves to the step. */
+export type TourStepRoute = TourRoute | ((context: TourStepContext) => MaybePromise<TourRoute>)
+
 interface TourTargetOptions {
   readonly timeout?: number
   readonly missing?: TourMissingTarget
@@ -65,7 +68,7 @@ interface TourStepBase {
   readonly id: string
   readonly target?: TourTarget
   readonly scrollTarget?: TourTarget
-  readonly route?: TourRoute
+  readonly route?: TourStepRoute
   readonly content: string | Component
   readonly placement?: TourPlacement
   readonly scroll?: false | Readonly<ScrollIntoViewOptions>
