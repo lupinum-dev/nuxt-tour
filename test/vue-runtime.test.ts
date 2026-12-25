@@ -2,7 +2,7 @@
 
 import { createRequire } from 'node:module'
 import { mount } from '@vue/test-utils'
-import { defineAsyncComponent, defineComponent, h, inject, nextTick, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, h, inject, nextTick, onMounted, ref } from 'vue'
 import type { App, InjectionKey } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineTour } from '../src/runtime/definition'
@@ -379,6 +379,31 @@ describe('Vue runtime', () => {
     await expect(runtime.controller(definition).start()).rejects.toEqual(expect.objectContaining({
       code: 'HOST_NOT_FOUND',
     }))
+  })
+
+  it('starts from onMounted() of a component that mounts before TourHost', async () => {
+    const definition = defineTour({
+      id: 'first-visit',
+      steps: [{ id: 'one', title: 'One', content: 'One' }],
+    })
+    let start!: Promise<void>
+    const Page = defineComponent({
+      setup() {
+        const tour = useTour(definition)
+        onMounted(() => {
+          start = tour.start()
+        })
+        return () => h('p')
+      },
+    })
+    const wrapper = mount(defineComponent(() => () => [h(Page), h(TourHost)]), {
+      attachTo: document.body,
+      global: { plugins: [createTourPlugin({ tours: [definition] })] },
+    })
+
+    await start
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('One')
+    wrapper.unmount()
   })
 
   it('cancels while the host is preparing a presentation', async () => {
