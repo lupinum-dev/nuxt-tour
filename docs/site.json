@@ -1,0 +1,7 @@
+{
+  "name": "Nuxt Tour",
+  "url": "https://nuxt-tour.lupinum.com",
+  "description": "Build accessible, route-aware product tours with a Vue-native API and Nuxt-first developer experience.",
+  "repository": "https://github.com/lupinum-dev/nuxt-tour",
+  "discord": "https://discord.lupinum.com"
+}

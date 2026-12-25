@@ -22,6 +22,8 @@ allowBuilds:
   vue-demi: true
 
 overrides:
+  # Security floor: @vercel/nft (through nitropack) still pins tar 7. Remove when it requires tar 8.0.2 or newer.
+  tar: 8.1.12
   # Nitro 2.12 static assets break with plugin-replace 6.0.3; see internals/migrations.md.
   'nitropack@2.12.0>@rollup/plugin-replace': 6.0.2
   # mkdist 2.4 requires the 0.1 line. Remove when its peer range accepts 0.2.

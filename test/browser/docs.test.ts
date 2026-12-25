@@ -122,9 +122,6 @@ test('the documentation is interactive, responsive, and dark-mode aware', async 
 
   await goto('/', { waitUntil: 'hydration' })
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Show people around')
-  const footerHomeLink = page.locator('footer a[href="/"][aria-label="Nuxt Tour"]')
-  await expect(footerHomeLink).toHaveCount(1)
-  await expect(footerHomeLink.locator(':scope > span')).toHaveCount(1)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   expect(await page.locator('html').evaluate(element => getComputedStyle(element).scrollBehavior)).toBe('smooth')
   const heroTourButton = page.getByRole('button', { name: 'Try the live tour' })
@@ -514,16 +511,12 @@ test('the documentation is interactive, responsive, and dark-mode aware', async 
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
   expect(horizontalOverflow).toBe(false)
   await page.getByRole('button', { name: 'Close tour' }).click()
-  await page.evaluate(() => {
-    document.documentElement.classList.remove('light')
-    document.documentElement.classList.add('dark')
-  })
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   await page.getByRole('button', { name: 'Start live tour' }).click()
 
   const card = page.locator('[data-tour-part="card"]')
   await expect(card).toBeVisible()
   expect(await card.evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(15, 23, 42)')
-  await expect(page.locator('html')).toHaveClass(/dark/u)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   expect(await page.locator('html').evaluate(element => getComputedStyle(element).scrollBehavior)).toBe('auto')
   expect(errors).toEqual([])

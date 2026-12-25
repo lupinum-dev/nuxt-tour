@@ -1,38 +1,21 @@
-import { demoSourceModule } from './demo-sources'
 import nuxtTour from '../src/module'
+import ginko from './ginko.config.ts'
 
 export default defineNuxtConfig({
   extends: ['@lupinum/ginko-docs'],
-  modules: [nuxtTour],
-  css: ['~/assets/css/tour.css', '~/assets/css/motion.css'],
-  site: { url: 'https://nuxt-tour.lupinum.com', name: 'Nuxt Tour' },
-  content: {
-    agent: { delivery: 'static' },
-    componentPolicy: {
-      components: {
-        'tour-demo': {
-          kind: 'block',
-          props: {},
-          slots: [],
-          media: null,
-        },
-        'tour-recipe-gallery': {
-          kind: 'block',
-          props: {},
-          slots: [],
-          media: null,
-        },
-      },
+  modules: ['@lupinum/ginko/nuxt', nuxtTour],
+  app: {
+    head: {
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/favicon-96x96.png' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
     },
   },
-  compatibilityDate: '2026-08-29',
-  nitro: { virtual: { '#demo-sources': demoSourceModule } },
-  ginkoDocs: {
-    syntaxHighlighting: {
-      themes: {
-        light: 'material-theme-lighter',
-        dark: 'material-theme-palenight',
-      },
-    },
-  },
+  css: ['~/assets/css/main.css', '~/assets/css/tour.css'],
+  // Previews and local builds are not counted.
+  runtimeConfig: { public: { plausibleScriptId: process.env.VERCEL_ENV === 'production' ? '-ZaZPkun5e2mtpSI1B6br' : '' } },
+  compatibilityDate: '2026-12-01',
+  ginko,
 })

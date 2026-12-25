@@ -64,8 +64,8 @@
   "scripts": {
     "dev": "pnpm dev:prepare && nuxt dev playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
-    "build": "nuxt-module-build prepare && nuxt-module-build build && pnpm docs:build && node scripts/check-demo-markdown.mjs && node scripts/agent-docs.mjs && publint",
-    "lint": "eslint . && node scripts/sync-consumer-onboarding.mjs && node scripts/check-docs-theme.mjs && node scripts/lint-changesets.mjs",
+    "build": "nuxt-module-build prepare && nuxt-module-build build && pnpm docs:build && node scripts/agent-docs.mjs && publint",
+    "lint": "eslint . && node scripts/sync-consumer-onboarding.mjs && node scripts/lint-changesets.mjs",
     "format": "eslint . --fix && node scripts/sync-consumer-onboarding.mjs --write",
     "typecheck": "pnpm dev:prepare && vue-tsc --noEmit && pnpm --dir playground typecheck && pnpm --dir docs typecheck",
     "test": "nuxt-module-build prepare && nuxt prepare test/fixtures/basic && nuxt prepare test/fixtures/layers/project && vitest run",

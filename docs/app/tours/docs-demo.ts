@@ -11,7 +11,7 @@ export default defineTour({
     {
       id: 'interaction',
       target: 'demo-filters',
-      title: 'The interface can stay interactive',
+      title: 'The interface stays interactive',
       content: 'Try changing the filter. Target interaction keeps useful controls available while everything else stays focused.',
       placement: 'bottom-start',
       scrollTarget: 'demo-shell',

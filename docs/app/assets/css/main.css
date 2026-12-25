@@ -1,0 +1,170 @@
+/* Colours come from the `green` preset of the docs layer (app/app.config.ts). Its green is text on white in links, so
+   it is darker here for contrast; `--brand` is the Nuxt green for filled buttons. */
+:root {
+  --primary: light-dark(#00824a, #00dc82);
+  --ring: light-dark(#00824a, #00dc82);
+  --brand: #00dc82;
+  --brand-foreground: #020420;
+}
+
+/* Code panels follow the slate page. */
+.docs-shell,
+.docs-landing {
+  --ginko-code-bg: oklch(20.8% 0.042 265.755);
+  --ginko-code-frame: oklch(24.5% 0.042 263);
+  --docs-code-line: oklch(31% 0.042 260);
+}
+
+/* Start page (app/pages/index.vue): text left, code right; one column below 64rem. */
+.tour-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: center;
+  padding-top: 5.5rem;
+}
+
+.tour-hero h1 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.tour-hero-lead {
+  margin: 1.25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.tour-hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 2rem;
+}
+
+.tour-hero-start {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  font-weight: 600;
+}
+
+.tour-hero-start:hover {
+  background: color-mix(in oklab, var(--brand) 88%, var(--brand-foreground));
+}
+
+.tour-hero-error {
+  margin: 0.75rem 0 0;
+  color: light-dark(#b91c1c, #fca5a5);
+  font-size: 0.875rem;
+}
+
+.tour-hero-code {
+  min-width: 0;
+}
+
+.tour-hero-code > :first-child {
+  margin-top: 0;
+}
+
+.tour-landing-demo {
+  padding-top: 6rem;
+}
+
+.tour-recipes {
+  padding-top: 6rem;
+}
+
+.tour-recipes > h2 {
+  max-width: 36rem;
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.tour-recipes > p {
+  max-width: 40rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted-foreground);
+  line-height: 1.65;
+}
+
+.tour-recipes .docs-feature h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tour-recipes .docs-feature h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tour-recipes .docs-feature h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.tour-recipes .docs-feature h3 a:hover {
+  color: var(--primary);
+}
+
+.tour-recipes > p a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-underline-offset: 3px;
+}
+
+.tour-recipes .docs-features {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 2.5rem;
+}
+
+@media (max-width: 63.99rem) {
+  .tour-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    padding-top: 3.5rem;
+  }
+
+  .tour-recipes .docs-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .tour-hero {
+    padding-top: 0;
+  }
+
+  .tour-recipes .docs-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
