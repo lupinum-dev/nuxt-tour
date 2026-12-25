@@ -53,8 +53,10 @@ function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAd
     subscribe: router.afterEach
       ? (onExternalNavigation) => {
           onExternal = onExternalNavigation
-          return router.afterEach!(() => {
-            if (internalNavigations === 0) onExternalNavigation()
+          return router.afterEach!((_to?: unknown, from?: { readonly matched?: readonly unknown[] }) => {
+            // The router opens the first page after mount. The user did not leave a page.
+            const opensFirstPage = from?.matched?.length === 0
+            if (internalNavigations === 0 && !opensFirstPage) onExternalNavigation()
           })
         }
       : undefined,

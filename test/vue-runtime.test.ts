@@ -757,6 +757,24 @@ describe('Vue runtime', () => {
     wrapper.unmount()
   })
 
+  it('keeps a tour that starts before Vue Router has opened its first page', async () => {
+    const definition = defineTour({ id: 'first-page', steps: [{ id: 'one', title: 'One', content: 'One' }] })
+    const router = createTestRouter()
+    const installation = createTourInstallation({ tours: [definition], router })
+    // Installing the router starts its first navigation. This application does not wait for it.
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [router, installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+    // The first page is slower than the start of the tour.
+    router.beforeResolve(to => to.path === '/' ? tour.start() : undefined)
+
+    await router.isReady()
+    expect(tour.currentStepId.value).toBe('one')
+
+    await router.push('/settings')
+    await expect.poll(() => tour.isActive.value).toBe(false)
+    wrapper.unmount()
+  })
+
   it('cancels without an error when another navigation replaces its own', async () => {
     const definition = defineTour({ id: 'replaced', steps: [{ id: 'one', route: '/projects', title: 'One', content: 'One' }] })
     const router = createTestRouter()
