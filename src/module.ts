@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import {
   addComponent,
   addImports,
@@ -11,7 +12,7 @@ import {
   updateTemplates,
 } from '@nuxt/kit'
 import { isAbsolute, normalize, resolve } from 'pathe'
-import { layeredTourSources, registryTypesTemplate, runtimeRegistryTemplate } from './discovery'
+import { layeredTourSources, missingDefaultExport, registryTypesTemplate, runtimeRegistryTemplate } from './discovery'
 import { defaultTourRuntimeOptions, normalizeTourRuntimeOptions } from './runtime/options'
 import type { TourMissingTarget, TourMotion } from './runtime/types'
 
@@ -94,7 +95,17 @@ export default defineNuxtModule<ModuleOptions>({
 
     addTemplate({
       filename: registryFilename,
-      getContents: async () => runtimeRegistryTemplate(await loadSources()),
+      getContents: async () => runtimeRegistryTemplate(await loadSources(), nuxt.options.dev),
+    })
+
+    // The bundler stops a build on a missing default export, but does not say how to fix it.
+    // Not in dev: a new tour file is empty until its author writes it. Not in a template: Nuxt hides its errors.
+    nuxt.hook('build:before', async () => {
+      if (nuxt.options.dev) return
+      for (const source of await loadSources()) {
+        // Every default export contains this word, so a valid file is never rejected.
+        if (!/\bdefault\b/u.test(await readFile(source.path, 'utf8'))) throw new Error(missingDefaultExport(source.id))
+      }
     })
 
     addTypeTemplate({

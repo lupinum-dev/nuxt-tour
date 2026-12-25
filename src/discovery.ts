@@ -44,12 +44,20 @@ export function tourSources(toursDirectory: string, files: readonly string[]): T
   return sources
 }
 
-export function runtimeRegistryTemplate(sources: readonly TourSource[]): string {
+export function missingDefaultExport(id: string): string {
+  return `[nuxt-tour] Tour file ${id} in app/tours has no default export. Add: export default defineTour({ id: "${id}", steps: [...] }).`
+}
+
+export function runtimeRegistryTemplate(sources: readonly TourSource[], dev = false): string {
+  // The browser cannot link a default import of a file without a default export, so the dev server
+  // needs a namespace import to reach the check below. A build keeps the import that fails.
   const imports = sources.map((source, index) => (
-    `import tour${index} from ${JSON.stringify(source.path)}`
+    dev
+      ? `import * as module${index} from ${JSON.stringify(source.path)}`
+      : `import tour${index} from ${JSON.stringify(source.path)}`
   ))
   const entries = sources.map((source, index) => (
-    `  [${JSON.stringify(source.id)}, tour${index}],`
+    `  [${JSON.stringify(source.id)}, ${dev ? `module${index}.default` : `tour${index}`}],`
   ))
   return [
     ...imports,
@@ -59,6 +67,9 @@ export function runtimeRegistryTemplate(sources: readonly TourSource[]): string 
     ']',
     '',
     'for (const [expectedId, tour] of entries) {',
+    '  if (!tour) {',
+    `    throw new Error(\`${missingDefaultExport('${expectedId}')}\`)`,
+    '  }',
     '  if (tour.id !== expectedId) {',
     '    throw new Error(`[nuxt-tour] Tour file ${expectedId} exports ID ${tour.id}. The file path and definition ID must match.`)',
     '  }',

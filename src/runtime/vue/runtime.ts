@@ -132,15 +132,18 @@ export class TourVueRuntime {
 
     this.#controller = new TourRuntime(definitions, {
       begin: async (context) => {
+        this.#returnFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+        // A page can start the tour in onMounted(), before the TourHost next to it has mounted.
+        if (this.#hostCount === 0) await nextTick()
+        if (context.signal.aborted) throw abortError()
         if (this.#hostCount === 0) {
           throw new TourError('HOST_NOT_FOUND', 'TourHost must be mounted before a tour starts.', {
             tourId: context.tourId,
             stepId: context.stepId,
           })
         }
-        this.#returnFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null
         scene.value = { phase: 'covering', presentation: null, target: null }
         await nextTick()
         if (context.signal.aborted) throw abortError()
