@@ -2,12 +2,10 @@ import { nextTick } from 'vue'
 import type { NuxtApp } from '#app'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import { waitForAnimationFrames } from './frames'
-import { routeLocation, tourNavigationAbort } from './router'
+import { cancelledNavigation, duplicatedNavigation, routeLocation, tourNavigationAbort } from './router'
 import type { TourRouterAdapter } from './router'
 
 const routeSettlementTimeout = 10_000
-// `NavigationFailureType.duplicated`, without a runtime import of vue-router (see navigate).
-const duplicatedNavigation = 16
 
 export interface NuxtTourIntegrationOptions {
   readonly pageTransition: boolean
@@ -50,6 +48,7 @@ export function createNuxtRouterAdapter(
   integration: NuxtTourIntegrationOptions,
 ): TourRouterAdapter {
   let expectedDestination: string | null = null
+  let onExternal: (() => void) | undefined
   // A redirect (a moved page, a language prefix) still leads to the step.
   const leadsTo = (route: RouteLocationNormalized, fullPath: string) =>
     route.fullPath === fullPath || route.redirectedFrom?.fullPath === fullPath
@@ -88,12 +87,13 @@ export function createNuxtRouterAdapter(
       expectedDestination = destination.fullPath
       try {
         const failure = await (replace ? router.replace(location) : router.push(location))
-        // The router resolves with a value only when the navigation failed. No runtime import of
-        // vue-router for this: Nuxt 5 does not install it for an app without pages.
+        if (signal.aborted) throw tourNavigationAbort()
+        // The router resolves with a value only when the navigation failed.
+        // Another navigation replaced this one, so it is not a failed route.
+        if (failure?.type === cancelledNavigation) onExternal?.()
         // A redirect to the open page is a duplicate: the tour is already there.
         const alreadyThere = failure?.type === duplicatedNavigation
         if (failure && !alreadyThere) throw failure
-        if (signal.aborted) throw tourNavigationAbort()
         if (!alreadyThere && !leadsTo(router.currentRoute.value, destination.fullPath)) {
           throw tourNavigationAbort('The tour route was superseded by another navigation.')
         }
@@ -126,6 +126,7 @@ export function createNuxtRouterAdapter(
     },
 
     subscribe(onExternalNavigation) {
+      onExternal = onExternalNavigation
       return router.afterEach((to, _from, failure) => {
         if (failure || (expectedDestination && leadsTo(to, expectedDestination))) return
         onExternalNavigation()

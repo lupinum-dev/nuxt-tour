@@ -756,6 +756,25 @@ describe('Vue runtime', () => {
     expect(controller.isActive.value).toBe(false)
     wrapper.unmount()
   })
+
+  it('cancels without an error when another navigation replaces its own', async () => {
+    const definition = defineTour({ id: 'replaced', steps: [{ id: 'one', route: '/projects', title: 'One', content: 'One' }] })
+    const router = createTestRouter()
+    await router.push('/')
+    // The user leaves while the page of the step still loads.
+    router.beforeEach(to => to.path === '/projects' ? router.push('/settings').then(() => true) : true)
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+    const end = vi.fn()
+    tour.on('tour:end', end)
+
+    await tour.start()
+    expect(end).toHaveBeenCalledWith(expect.objectContaining({ reason: 'cancelled', cancelReason: 'route-changed' }))
+    expect(router.currentRoute.value.path).toBe('/settings')
+    wrapper.unmount()
+  })
+
   it('reactively translates heading and dialog names without changing the definition', async () => {
     const definition = defineTour({ id: 'localized', steps: [{ id: 'welcome', title: 'Original', content: 'Content' }] })
     const locale = ref<'en' | 'de' | 'empty'>('en')

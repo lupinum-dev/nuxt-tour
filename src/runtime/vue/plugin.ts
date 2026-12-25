@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import type { App, Plugin } from 'vue'
-import { routeLocation, tourNavigationAbort } from '../router'
+import { cancelledNavigation, duplicatedNavigation, routeLocation, tourNavigationAbort } from '../router'
 import type { TourRouterAdapter } from '../router'
 import type { MaybePromise, TourDefinition, TourRoute, TourRuntimeOptions } from '../types'
 import { tourRuntimeKey } from './injection'
@@ -24,14 +24,12 @@ export interface VueRouterLike {
   readonly currentRoute?: { readonly value: { readonly fullPath: string } }
 }
 
-// `NavigationFailureType.duplicated`. The plain Vue entry does not import the optional vue-router.
-const duplicatedNavigation = 16
-
 export type TourPlugin = Plugin
 
 function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAdapter | undefined {
   if (!router) return
   let internalNavigations = 0
+  let onExternal: (() => void) | undefined
   return {
     currentRoute: () => router.currentRoute?.value.fullPath,
     async navigate(route: TourRoute, signal: AbortSignal) {
@@ -41,8 +39,11 @@ function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAd
       internalNavigations += 1
       try {
         const failure = await navigate.call(router, location)
-        if (failure instanceof Error && !('type' in failure && failure.type === duplicatedNavigation)) throw failure
         if (signal.aborted) throw tourNavigationAbort()
+        const failureType = failure instanceof Error && 'type' in failure ? failure.type : undefined
+        // Another navigation replaced this one, so it is not a failed route.
+        if (failureType === cancelledNavigation) onExternal?.()
+        if (failure instanceof Error && failureType !== duplicatedNavigation) throw failure
         await nextTick()
       }
       finally {
@@ -50,9 +51,12 @@ function createVueRouterAdapter(router: VueRouterLike | undefined): TourRouterAd
       }
     },
     subscribe: router.afterEach
-      ? onExternalNavigation => router.afterEach!(() => {
-        if (internalNavigations === 0) onExternalNavigation()
-      })
+      ? (onExternalNavigation) => {
+          onExternal = onExternalNavigation
+          return router.afterEach!(() => {
+            if (internalNavigations === 0) onExternalNavigation()
+          })
+        }
       : undefined,
   }
 }
