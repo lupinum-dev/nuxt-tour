@@ -131,6 +131,15 @@ test('keeps a target below the first screen of another page in view', async ({ p
   expect(overflow).toBe(0)
 })
 
+test('waits for a transition that only NuxtPage declares', async ({ page, goto }) => {
+  await goto('/', { waitUntil: 'hydration' })
+  await page.getByTestId('set-page-transition').click()
+  await page.getByTestId('start-below-fold').click()
+  await expect(page.locator('[data-tour-part="root"]')).toHaveAttribute('data-visual-phase', 'active')
+  await page.waitForTimeout(300)
+  await expect(page.getByText('Scroll end')).toBeInViewport()
+})
+
 test('honors reduced motion and class-based dark mode', async ({ page, goto }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
   await goto('/', { waitUntil: 'hydration' })

@@ -3,6 +3,7 @@ defineOptions({ name: 'BrowserFixtureHome' })
 
 const route = useRoute()
 const belowFold = useNuxtTour('below-fold')
+const pageTransition = useState<{ name: string } | undefined>('page-transition')
 const targetVisible = ref(true)
 const replacements = ref(0)
 
@@ -33,6 +34,13 @@ function replaceTarget(): void {
       @click="belowFold.start()"
     >
       Start tour on another page
+    </button>
+    <button
+      data-testid="set-page-transition"
+      type="button"
+      @click="pageTransition = { name: 'page' }"
+    >
+      Set page transition
     </button>
     <p data-testid="target-replacements">
       {{ replacements }}

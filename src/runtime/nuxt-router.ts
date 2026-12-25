@@ -6,6 +6,9 @@ import { cancelledNavigation, duplicatedNavigation, routeLocation, tourNavigatio
 import type { TourRouterAdapter } from './router'
 
 const routeSettlementTimeout = 10_000
+// Nuxt never ends the transition of a page with more than one root element. The next page can be
+// open already, so the tour continues.
+const transitionTimeout = 2_000
 
 export interface NuxtTourIntegrationOptions {
   readonly pageTransition: boolean
@@ -110,8 +113,11 @@ export function createNuxtRouterAdapter(
           ? false
           : Boolean(routeTransition ?? integration.pageTransition)
         // Query/hash changes can reuse a page even with a global transition.
-        if (hasTransition && pageStarted) {
-          await waitForSettlement(transitionSettled, signal, 'the destination page transition')
+        // Nuxt itself also knows layout transitions and the `transition` prop of NuxtPage.
+        const transition = nuxtApp['~transitionPromise'] ?? (hasTransition && pageStarted ? transitionSettled : undefined)
+        if (transition) {
+          const limit = new Promise<void>(resolve => globalThis.setTimeout(resolve, transitionTimeout))
+          await waitForSettlement(Promise.race([transition, limit]), signal, 'the destination page transition')
         }
         // Nuxt moves the new page to the top one frame after it settles. The tour scrolls after that,
         // or the page would leave a target below the first screen again.
