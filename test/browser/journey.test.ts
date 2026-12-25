@@ -115,6 +115,18 @@ test('cancels when the host disappears or external navigation wins', async ({ pa
   await expect(page.locator('[data-tour-part="root"]')).toHaveCount(0)
 })
 
+test('keeps a target below the first screen of another page in view', async ({ page, goto }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await goto('/', { waitUntil: 'hydration' })
+  await page.getByTestId('start-below-fold').click()
+  await expect(page.locator('[data-tour-part="root"]')).toHaveAttribute('data-visual-phase', 'active')
+
+  // Nuxt scrolls a new page to the top after the tour has arrived there.
+  await page.waitForTimeout(300)
+  await expect(page.getByText('Scroll end')).toBeInViewport()
+  await expect(page.locator('[data-tour-part="spotlight"]')).toBeVisible()
+})
+
 test('honors reduced motion and class-based dark mode', async ({ page, goto }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
   await goto('/', { waitUntil: 'hydration' })

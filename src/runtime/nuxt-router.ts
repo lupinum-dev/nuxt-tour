@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import type { NuxtApp } from '#app'
 import type { RouteLocationNormalized, Router } from 'vue-router'
+import { waitForAnimationFrames } from './frames'
 import { routeLocation, tourNavigationAbort } from './router'
 import type { TourRouterAdapter } from './router'
 
@@ -112,7 +113,9 @@ export function createNuxtRouterAdapter(
         if (hasTransition && pageStarted) {
           await waitForSettlement(transitionSettled, signal, 'the destination page transition')
         }
-        await nextTick()
+        // Nuxt moves the new page to the top one frame after it settles. The tour scrolls after that,
+        // or the page would leave a target below the first screen again.
+        await waitForAnimationFrames(2)
       }
       finally {
         stopPageStart()

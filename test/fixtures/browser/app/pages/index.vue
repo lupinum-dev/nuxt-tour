@@ -2,6 +2,7 @@
 defineOptions({ name: 'BrowserFixtureHome' })
 
 const route = useRoute()
+const belowFold = useNuxtTour('below-fold')
 const targetVisible = ref(true)
 const replacements = ref(0)
 
@@ -25,6 +26,13 @@ function replaceTarget(): void {
       @click="replaceTarget"
     >
       Query target
+    </button>
+    <button
+      data-testid="start-below-fold"
+      type="button"
+      @click="belowFold.start()"
+    >
+      Start tour on another page
     </button>
     <p data-testid="target-replacements">
       {{ replacements }}

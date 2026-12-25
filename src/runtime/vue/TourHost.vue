@@ -5,6 +5,7 @@ import { createFocusTrap } from 'focus-trap'
 import type { FocusTrap } from 'focus-trap'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
+import { waitForAnimationFrames } from '../frames'
 import { isVisibleTarget } from '../targets'
 import type { TourCardSlotProps, TourController, TourLabels, TourSectionSlotProps } from '../types'
 import { TourContent } from './TourContent'
@@ -305,24 +306,6 @@ function reportError(error: unknown): void {
 
 function run(command: (() => Promise<void>) | undefined): void {
   void command?.().catch(reportError)
-}
-
-async function waitForAnimationFrames(count: number): Promise<void> {
-  for (let index = 0; index < count; index += 1) {
-    if (document.hidden) return
-    await new Promise<void>((resolve) => {
-      const finish = () => {
-        cancelAnimationFrame(frame)
-        document.removeEventListener('visibilitychange', onVisibility)
-        resolve()
-      }
-      const onVisibility = () => {
-        if (document.hidden) finish()
-      }
-      const frame = requestAnimationFrame(finish)
-      document.addEventListener('visibilitychange', onVisibility)
-    })
-  }
 }
 
 // The tour has already ended when this runs: focus has returned and the page
