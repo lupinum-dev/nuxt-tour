@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.1
+
+### Patch Changes
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a tour in plain Vue that closed without a message when it started before Vue Router had opened the first page.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix long words and addresses that made the card scroll sideways on narrow screens.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the unclear error for an empty file in `app/tours`. It now names the file and shows the missing export.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix steps on another page with a layout transition or the `transition` prop of `<NuxtPage>`. The tour did not wait for them, and Nuxt scrolled its target out of view.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix `ROUTE_FAILED` when the user or the application opens another page while the tour changes the page. The tour now ends as `cancelled` with the reason `route-changed`.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix steps on another Nuxt page whose target is below the first screen. Nuxt scrolled back to the top after the tour, so the target was not visible.
+
+- [#55](https://github.com/lupinum-dev/nuxt-tour/pull/55) [`9369939`](https://github.com/lupinum-dev/nuxt-tour/commit/936993902d59725a6d57147788c627c2c03beebc) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix `HOST_NOT_FOUND` when a component starts a tour in `onMounted()` and `<TourHost />` comes after it in the template.
+
 ## 0.4.0
 
 ### Minor Changes
