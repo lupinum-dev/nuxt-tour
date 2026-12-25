@@ -125,6 +125,10 @@ test('keeps a target below the first screen of another page in view', async ({ p
   await page.waitForTimeout(300)
   await expect(page.getByText('Scroll end')).toBeInViewport()
   await expect(page.locator('[data-tour-part="spotlight"]')).toBeVisible()
+
+  // The long title breaks inside the narrow card.
+  const overflow = await page.locator('[data-tour-part="card"]').evaluate(card => card.scrollWidth - card.clientWidth)
+  expect(overflow).toBe(0)
 })
 
 test('honors reduced motion and class-based dark mode', async ({ page, goto }) => {
