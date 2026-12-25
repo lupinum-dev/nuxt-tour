@@ -1,5 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'ScrollingFixture' })
+// Only the `transition` prop of NuxtPage can start a transition to this page.
+definePageMeta({ pageTransition: false })
 const tour = useNuxtTour('scrolling')
 const tall = useNuxtTour('tall')
 </script>

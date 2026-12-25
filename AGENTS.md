@@ -47,8 +47,9 @@ agents that read the Markdown find the code.
   Remove or Change and says what changed for users. A short body may follow
   after a blank line. A major change adds a line that starts with `Migration:`
   and says what users must do.
-- Do not bypass the 24-hour dependency quarantine (`minimumReleaseAge`). Do not
-  add dependencies to `allowBuilds` without a reason.
+- Do not bypass the 24-hour dependency quarantine (`minimumReleaseAge`). Only our
+  own `@lupinum/*` scope is excluded. Do not add dependencies to `allowBuilds`
+  without a reason.
 - Pin GitHub Actions to full commit SHAs. Give each job only the permissions it needs.
 - Keep tooling lean. Add a script, check or workflow only when it guards
   behavior users rely on or closes a real attack path. Process is not security.

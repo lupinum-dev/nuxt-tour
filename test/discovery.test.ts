@@ -40,6 +40,14 @@ describe('Nuxt tour discovery', () => {
     expect(types).toContain('"onboarding": typeof tour0')
   })
 
+  it('names a tour file without a default export', () => {
+    const runtime = runtimeRegistryTemplate(tourSources(toursDirectory, [resolve(toursDirectory, 'onboarding.ts')]), true)
+    const run = new Function('module0', runtime.replace(/^import .*$/mu, '').replace('export const', 'const'))
+
+    expect(() => run({ default: { id: 'onboarding' } })).not.toThrow()
+    expect(() => run({})).toThrow('Tour file onboarding in app/tours has no default export')
+  })
+
   it('generates a valid empty registry', () => {
     const runtime = runtimeRegistryTemplate([])
     const types = registryTypesTemplate([])

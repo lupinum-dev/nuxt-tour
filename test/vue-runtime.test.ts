@@ -2,7 +2,7 @@
 
 import { createRequire } from 'node:module'
 import { mount } from '@vue/test-utils'
-import { defineAsyncComponent, defineComponent, h, inject, nextTick, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, h, inject, nextTick, onMounted, ref } from 'vue'
 import type { App, InjectionKey } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineTour } from '../src/runtime/definition'
@@ -381,6 +381,31 @@ describe('Vue runtime', () => {
     }))
   })
 
+  it('starts from onMounted() of a component that mounts before TourHost', async () => {
+    const definition = defineTour({
+      id: 'first-visit',
+      steps: [{ id: 'one', title: 'One', content: 'One' }],
+    })
+    let start!: Promise<void>
+    const Page = defineComponent({
+      setup() {
+        const tour = useTour(definition)
+        onMounted(() => {
+          start = tour.start()
+        })
+        return () => h('p')
+      },
+    })
+    const wrapper = mount(defineComponent(() => () => [h(Page), h(TourHost)]), {
+      attachTo: document.body,
+      global: { plugins: [createTourPlugin({ tours: [definition] })] },
+    })
+
+    await start
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('One')
+    wrapper.unmount()
+  })
+
   it('cancels while the host is preparing a presentation', async () => {
     const definition = defineTour({
       id: 'cancel-render',
@@ -756,6 +781,43 @@ describe('Vue runtime', () => {
     expect(controller.isActive.value).toBe(false)
     wrapper.unmount()
   })
+
+  it('keeps a tour that starts before Vue Router has opened its first page', async () => {
+    const definition = defineTour({ id: 'first-page', steps: [{ id: 'one', title: 'One', content: 'One' }] })
+    const router = createTestRouter()
+    const installation = createTourInstallation({ tours: [definition], router })
+    // Installing the router starts its first navigation. This application does not wait for it.
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [router, installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+    // The first page is slower than the start of the tour.
+    router.beforeResolve(to => to.path === '/' ? tour.start() : undefined)
+
+    await router.isReady()
+    expect(tour.currentStepId.value).toBe('one')
+
+    await router.push('/settings')
+    await expect.poll(() => tour.isActive.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('cancels without an error when another navigation replaces its own', async () => {
+    const definition = defineTour({ id: 'replaced', steps: [{ id: 'one', route: '/projects', title: 'One', content: 'One' }] })
+    const router = createTestRouter()
+    await router.push('/')
+    // The user leaves while the page of the step still loads.
+    router.beforeEach(to => to.path === '/projects' ? router.push('/settings').then(() => true) : true)
+    const installation = createTourInstallation({ tours: [definition], router })
+    const wrapper = mount(TourHost, { attachTo: document.body, global: { plugins: [installation.plugin] } })
+    const tour = installation.runtime.controller(definition)
+    const end = vi.fn()
+    tour.on('tour:end', end)
+
+    await tour.start()
+    expect(end).toHaveBeenCalledWith(expect.objectContaining({ reason: 'cancelled', cancelReason: 'route-changed' }))
+    expect(router.currentRoute.value.path).toBe('/settings')
+    wrapper.unmount()
+  })
+
   it('reactively translates heading and dialog names without changing the definition', async () => {
     const definition = defineTour({ id: 'localized', steps: [{ id: 'welcome', title: 'Original', content: 'Content' }] })
     const locale = ref<'en' | 'de' | 'empty'>('en')

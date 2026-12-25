@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const journey = useNuxtTour('journey')
 const hostVisible = ref(true)
+const pageTransition = useState<{ name: string } | undefined>('page-transition')
 
 onMounted(() => {
   const controls = window as typeof window & {
@@ -53,7 +54,7 @@ function start(): void {
         External navigation
       </NuxtLink>
     </header>
-    <NuxtPage />
+    <NuxtPage :transition="pageTransition" />
   </div>
   <TourHost v-if="hostVisible" />
 </template>

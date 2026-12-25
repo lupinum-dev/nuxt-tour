@@ -1,5 +1,12 @@
 import type { TourRoute, TourRouteParamsValue, TourRouteQueryValue } from './types'
 
+// Vue Router's `NavigationFailureType`. Vue Router is optional, and Nuxt 5 does not install it for
+// an app without pages, so nothing here imports it at run time.
+/** Another navigation replaced this one. */
+export const cancelledNavigation = 8
+/** The destination is already open. */
+export const duplicatedNavigation = 16
+
 /** Internal routing boundary used by the framework-specific installations. */
 export interface TourRouterAdapter {
   navigate: (route: TourRoute, signal: AbortSignal) => Promise<void>
